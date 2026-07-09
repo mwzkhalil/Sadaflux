@@ -12,18 +12,18 @@ scripts/train.sh           launches speech_to_text_finetune.py
 scripts/eval_streaming.py  runs the full latency ladder, reports raw WER
 ```
 
-## Step 0: get the base checkpoint
+## Step 0 — get the base checkpoint
 
 ```
 huggingface-cli download nvidia/nemotron-3.5-asr-streaming-0.6b --local-dir ./ckpt
 git clone https://github.com/NVIDIA/NeMo.git
 ```
 
-## Step 1: language slot
+## Step 1 — language slot
 
-Urdu isn't in the 40 locale prompt embedding. Nearest phonetic neighbour riding the same script family as Frisian→Dutch is Urdu→Hindi: same spoken language (Hindustani), near-identical phonology, different script (Perso-Arabic vs Devanagari) — the encoder doesn't see script, only audio, so this is a clean phonetic warm start. `target_lang=hi-IN` is hardcoded through this repo. After fine-tuning, hi-IN no longer means Hindi for this checkpoint — it means Urdu. Any Devanagari-trained decoding bias is irrelevant since the tokenizer stays frozen and Urdu text supervision overwrites the output distribution.
+Urdu isn't in the 40-locale prompt embedding. Nearest phonetic neighbour riding the same script family as Frisian→Dutch is Urdu→Hindi: same spoken language (Hindustani), near-identical phonology, different script (Perso-Arabic vs Devanagari) — the encoder doesn't see script, only audio, so this is a clean phonetic warm start. `target_lang=hi-IN` is hardcoded through this repo. After fine-tuning, hi-IN no longer means Hindi for this checkpoint — it means Urdu. Any Devanagari-trained decoding bias is irrelevant since the tokenizer stays frozen and Urdu text supervision overwrites the output distribution.
 
-## Step 2: build manifests
+## Step 2 — build manifests
 
 ```
 python data/prepare_dataset.py \
@@ -34,7 +34,7 @@ python data/prepare_dataset.py \
 
 Splits by `client_id` so no speaker leaks across train/dev/test. If the source dataset already ships train/validation/test splits, those are used directly instead.
 
-## Step 3: ptional quality filter
+## Step 3 — optional quality filter
 
 Only run this if the "expanded" slice includes unvalidated/noisy clips. Uses the base model itself, zero-shot in hi-IN mode, as the CTC-style quality check (no Urdu wav2vec2 teacher model assumed available):
 
@@ -47,7 +47,7 @@ python data/quality_filter.py \
 
 Threshold is looser than the Frisian post's 0.25 because the filter model has never seen Urdu — it's scoring against its own untrained zero-shot output, not a trained teacher. Tighten once you have a checkpoint to re-filter with.
 
-## Step 4: fine-tune
+## Step 4 — fine-tune
 
 20GB reality check: the Frisian run used `batch_duration=200` on an A100. On a 20GB card (RTX 4000 Ada class, ~19.5GB usable) that OOMs with this 0.6B model's activations at bf16. Config drops to `batch_duration=100` with `accumulate_grad_batches=2` to keep the same effective batch size, everything else unchanged from the by-the-book recipe:
 
@@ -66,7 +66,7 @@ bash scripts/train.sh
 
 If you still OOM: drop `batch_duration` to 60–80, or set `trainer.accumulate_grad_batches` higher rather than raising `batch_duration` back up.
 
-## Step 5: evaluate the latency ladder
+## Step 5 — evaluate the latency ladder
 
 ```
 python scripts/eval_streaming.py \
