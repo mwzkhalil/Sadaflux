@@ -1,0 +1,7 @@
+nemo_toolkit[asr]
+torch
+datasets
+soundfile
+jiwer
+huggingface_hub
+lhotse
